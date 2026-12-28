@@ -1,4 +1,4 @@
-## Existing Solutions
+## Existing Solutions.
 
 ### 1. Zoho Inventory
 
