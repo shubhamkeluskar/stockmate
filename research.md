@@ -1,25 +1,50 @@
-# StockMate
+## Existing Solutions
 
-## Problem Statement
+### 1. Zoho Inventory
 
-I visited Aai Bakery & General Stores in Kokan Nagar, Bhandup West, Mumbai.
-The shop sells daily essentials, dairy products, bakery items, snacks and chocolates.
-Mr. Narendra Singh, the shopkeeper, explained that milk needs to be restocked daily.
-During festivals, demand increases and the shop keeps additional varieties of sweets and chocolate gift packs.
-I want to build a simple tool that helps him plan stock replenishment based on available stock and changing demand.
+Zoho Inventory allows users to set a reorder level for each product.
+When the stock falls below that level, the user receives an email alert.
 
-## Person I am building this for
+For this shop, I wanted something simpler where the shopkeeper
+could directly check which products need restocking without
+depending on email notifications.
 
-- Name: Mr. Narendra Singh
-- Role: Shopkeeper
-- Shop: Aai Bakery & General Stores
-- Location: Kokan Nagar, Bhandup West, Mumbai
-- Date of visit: 28 December 2026
+### 2. Odoo Inventory
 
-## Initial Idea
+Odoo allows users to define minimum and maximum stock levels
+and manage replenishment based on these values.
 
-The idea is to build a small application that reads inventory data from
-a CSV file and helps identify products that need restocking.
+It offers several useful features, but setting up products and
+reordering rules involves additional configuration. For a small
+local shop, I wanted to keep the process as simple as possible.
 
-I also plan to include an option to adjust demand during festivals,
-since the quantity and variety of products required may change.
+## Research Sources
+
+### Source 1 - Zoho Inventory
+
+[Low Stock Notifications](https://www.zoho.com/us/inventory/kb/items/item-reorder-notification.html)
+
+- Different products can have different reorder levels.
+- Low stock alerts help identify products that need attention.
+- I plan to use a similar approach to highlight low stock items.
+
+### Source 2 - Odoo Inventory
+
+[Reordering Rules](https://www.odoo.com/documentation/master/applications/inventory_and_mrp/inventory/management/products/reordering_rules.html)
+
+- Minimum stock levels help identify when to reorder.
+- Maximum stock levels help avoid unnecessary purchases.
+- I plan to use these concepts to calculate suggested restock quantities.
+
+## What I Plan to Do Differently
+
+During my conversation with Mr. Narendra Singh, he mentioned
+that milk is restocked daily and demand changes during festivals.
+
+He also mentioned that they keep more varieties of sweets,
+such as rabdi and gulab jamun, along with larger chocolate gift
+packs during festivals.
+
+Based on this, I plan to add an option where the shopkeeper
+can adjust expected demand for selected products during festivals
+and check the suggested restock quantities.
