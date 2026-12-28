@@ -1,0 +1,21 @@
+product_id,product_name,category,visible_stock,unit,observation_date,source_photo
+P001,Amul Dark Chocolate,Chocolate,2,bar,2026-12-28,chocolates.jpg
+P002,KitKat,Chocolate,1,bar,2026-12-28,chocolates.jpg
+P003,Yoga Bar,Snacks,1,bar,2026-12-28,chocolates.jpg
+P004,Ferrero Rocher Upright Pack,Chocolate,1,box,2026-12-28,chocolates.jpg
+P005,Amul Diced Cheese,Dairy,1,packet,2026-12-28,dairystock.jpg
+P006,Sprite,Beverages,2,bottle,2026-12-28,refrigerator.jpg
+P007,Epigamia Shake,Beverages,2,carton,2026-12-28,refrigerator.jpg
+P008,Pink Flavoured Milk,Dairy,3,bottle,2026-12-28,refrigerator.jpg
+P009,Monster Energy Green Logo,Beverages,1,can,2026-12-28,refrigerator.jpg
+P010,Govind Flavoured Drink,Beverages,1,carton,2026-12-28,refrigerator.jpg
+P011,Warana Milk Carton,Dairy,1,carton,2026-12-28,refrigerator.jpg
+P012,Rio Drink,Beverages,1,can,2026-12-28,refrigerator.jpg
+P013,Large Water Bottles,Beverages,2,bottle,2026-12-28,refrigerator.jpg
+P014,Gold Beverage Can,Beverages,1,can,2026-12-28,chocolates.jpg
+P015,Glass Beverage Bottles,Beverages,2,bottle,2026-12-28,chocolates.jpg
+P016,Doritos,Snacks,1,packet,2026-12-28,frontcounter.jpg
+P017,Kurkure Puffcorn,Snacks,1,packet,2026-12-28,frontcounter.jpg
+P018,Bingo Mad Angles,Snacks,1,packet,2026-12-28,frontcounter.jpg
+P019,Pringles Sour Cream,Snacks,1,can,2026-12-28,frontcounter.jpg
+P020,Pringles Original,Snacks,1,can,2026-12-28,frontcounter.jpg
