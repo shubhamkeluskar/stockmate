@@ -1,19 +1,28 @@
+import sqlite3
+from datetime import date
+
+import pandas as pd
 import streamlit as st
 
 from analysis import (
     load_data,
     validate_data,
     generate_recommendations,
-    get_summary,
+    get_priority,
     DEFAULT_TARGETS
+)
+
+from database import (
+    initialize_database,
+    get_saved_products,
+    DB_PATH
 )
 
 
 st.set_page_config(
-    page_title="StockMate | Inventory Planner",
+    page_title="StockMate",
     page_icon="📦",
-    layout="wide",
-    initial_sidebar_state="expanded"
+    layout="wide"
 )
 
 
@@ -28,8 +37,8 @@ st.markdown("""
 [data-testid="stMetric"] {
     border: 1px solid #64748b55;
     border-radius: 12px;
-    padding: 18px;
-    margin-bottom: 8px;
+    padding: 16px;
+    margin-bottom: 10px;
 }
 
 [data-testid="stMetricValue"] {
@@ -39,13 +48,22 @@ st.markdown("""
 
 .brand {
     font-size: 32px;
-    font-weight: 750;
     color: #14B8A6;
-    margin-bottom: 0px;
+    font-weight: 750;
 }
 
 </style>
 """, unsafe_allow_html=True)
+
+
+# Initialize local database
+try:
+    initialize_database()
+    saved_products = get_saved_products()
+
+except sqlite3.Error as error:
+    st.error(f"Database error: {error}")
+    st.stop()
 
 
 # Sidebar
@@ -60,70 +78,47 @@ with st.sidebar:
 
     st.divider()
 
-    st.subheader("Inventory Data")
-
-    uploaded_file = st.file_uploader(
-        "Upload inventory CSV",
-        type=["csv"]
-    )
-
-    st.caption("Uses the shop dataset by default.")
-
-    st.divider()
-
-    st.subheader("Demand Settings")
-
     festival_mode = st.toggle(
         "Festival Mode",
         value=False
     )
 
     festival_increase = st.slider(
-        "Expected demand increase (%)",
-        min_value=0,
-        max_value=100,
-        value=25,
-        step=5,
+        "Demand increase (%)",
+        0, 100, 25, 5,
         disabled=not festival_mode
     )
 
-    if festival_mode:
-        st.info(
-            "Applies to chocolates, sweets and snacks."
-        )
-
     st.divider()
 
-    st.subheader("Shelf Stock Targets")
-
-    st.caption(
-        "Set the desired stock per product."
-    )
+    st.subheader("Stock Targets")
 
     targets = {}
 
-    for category, default_value in DEFAULT_TARGETS.items():
+    for category, value in DEFAULT_TARGETS.items():
 
         targets[category] = st.number_input(
             category,
             min_value=0,
             max_value=10000,
-            value=default_value,
+            value=value,
             step=1
         )
 
     st.divider()
 
-    st.caption("StockMate | Version 1.0")
+    warning_days = st.slider(
+        "Expiry warning period",
+        1, 30, 7
+    )
+
+    st.caption("StockMate | Version 2.0")
 
 
-# Read inventory
+# Read original inventory
 try:
 
-    if uploaded_file is not None:
-        inventory = load_data(uploaded_file)
-    else:
-        inventory = load_data()
+    inventory = load_data()
 
     clean_data, errors = validate_data(inventory)
 
@@ -133,32 +128,12 @@ except ValueError as error:
     st.stop()
 
 
-# Dashboard heading
-st.title("Inventory Overview")
-
-if uploaded_file is None:
-
-    st.caption(
-        "Aai Bakery & General Stores • "
-        "Kokan Nagar, Bhandup West, Mumbai"
-    )
-
-else:
-
-    st.caption(f"Uploaded dataset: {uploaded_file.name}")
-
-
-# Validation handling
 if errors:
 
-    st.warning(
-        f"{len(errors)} invalid record(s) excluded."
-    )
-
-    with st.expander("View validation details"):
+    with st.expander("Invalid inventory records"):
 
         for error in errors:
-            st.write(error)
+            st.warning(error)
 
 
 if clean_data.empty:
@@ -167,148 +142,466 @@ if clean_data.empty:
     st.stop()
 
 
-# Calculate inventory recommendations
-normal_data = generate_recommendations(
-    clean_data,
-    targets=targets,
-    festival_mode=False
+st.title("Inventory Overview")
+
+st.caption(
+    "Aai Bakery & General Stores • "
+    "Kokan Nagar, Bhandup West, Mumbai"
 )
 
-recommendations = generate_recommendations(
-    clean_data,
-    targets=targets,
-    festival_mode=festival_mode,
-    festival_increase=festival_increase
+
+if "saved_message" in st.session_state:
+
+    st.success(st.session_state.pop("saved_message"))
+
+
+# Prepare inventory editor
+rows = []
+
+for _, row in clean_data.iterrows():
+
+    product_id = row["product_id"]
+
+    saved = saved_products.get(product_id, {})
+
+    if saved and saved["product_name"] != row["product_name"]:
+        saved = {}
+
+    rows.append({
+
+        "ID": product_id,
+
+        "Product": row["product_name"],
+
+        "Shelf Stock": saved.get(
+            "shelf_stock",
+            int(row["visible_stock"])
+        ),
+
+        "Reserve Stock": saved.get(
+            "reserve_stock",
+            None
+        ),
+
+        "Demand": saved.get(
+            "demand",
+            "Medium"
+        ),
+
+        "Expiry Date": saved.get(
+            "expiry_date"
+        ) or "",
+
+        "Return Allowed": bool(
+            saved.get("return_allowed", False)
+        )
+    })
+
+
+editor_data = pd.DataFrame(rows)
+
+editor_data["Reserve Stock"] = pd.array(
+    editor_data["Reserve Stock"],
+    dtype="Int64"
 )
 
-summary = get_summary(recommendations)
-normal_summary = get_summary(normal_data)
+
+# Bulk database update
+def save_inventory(edited_data):
+
+    records = []
+
+    for _, row in edited_data.iterrows():
+
+        shelf = row["Shelf Stock"]
+        reserve = row["Reserve Stock"]
+
+        if pd.isna(shelf) or shelf < 0:
+
+            raise ValueError(
+                f"Invalid shelf stock for {row['Product']}"
+            )
+
+        if not pd.isna(reserve) and reserve < 0:
+
+            raise ValueError(
+                f"Invalid reserve stock for {row['Product']}"
+            )
+
+        expiry = row["Expiry Date"]
+
+        if pd.isna(expiry) or str(expiry).strip() == "":
+            expiry = None
+
+        else:
+
+            try:
+
+                expiry = date.fromisoformat(
+                    str(expiry).strip()
+                ).isoformat()
+
+            except ValueError:
+
+                raise ValueError(
+                    f"Invalid expiry date for {row['Product']}. "
+                    "Use YYYY-MM-DD."
+                )
+
+        records.append((
+            row["ID"],
+            row["Product"],
+            int(shelf),
+            None if pd.isna(reserve) else int(reserve),
+            row["Demand"],
+            expiry,
+            int(row["Return Allowed"])
+        ))
 
 
-dates = sorted(
-    clean_data["observation_date"].unique()
+    with sqlite3.connect(DB_PATH) as connection:
+
+        connection.executemany("""
+            INSERT INTO inventory_updates (
+                product_id,
+                product_name,
+                shelf_stock,
+                reserve_stock,
+                demand,
+                expiry_date,
+                return_allowed
+            )
+
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+
+            ON CONFLICT(product_id)
+            DO UPDATE SET
+                product_name = excluded.product_name,
+                shelf_stock = excluded.shelf_stock,
+                reserve_stock = excluded.reserve_stock,
+                demand = excluded.demand,
+                expiry_date = excluded.expiry_date,
+                return_allowed = excluded.return_allowed,
+                updated_at = CURRENT_TIMESTAMP
+
+        """, records)
+
+
+# Editable inventory table
+with st.expander(
+    "✏️ Edit Inventory — Update All Products",
+    expanded=False
+):
+
+    st.caption(
+        "Edit quantities directly in the table. "
+        "Leave unknown reserve stock blank."
+    )
+
+    with st.form("inventory_form"):
+
+        edited_data = st.data_editor(
+
+            editor_data,
+
+            column_config={
+
+                "Shelf Stock": st.column_config.NumberColumn(
+                    "Shelf Stock",
+                    min_value=0,
+                    step=1,
+                    required=True
+                ),
+
+                "Reserve Stock": st.column_config.NumberColumn(
+                    "Reserve Stock",
+                    min_value=0,
+                    step=1
+                ),
+
+                "Demand": st.column_config.SelectboxColumn(
+                    "Demand",
+                    options=["High", "Medium", "Low"],
+                    required=True
+                ),
+
+                "Expiry Date": st.column_config.TextColumn(
+                    "Expiry Date (YYYY-MM-DD)"
+                ),
+
+                "Return Allowed": st.column_config.CheckboxColumn(
+                    "Return Allowed"
+                )
+            },
+
+            disabled=["ID", "Product"],
+
+            hide_index=True,
+
+            width="stretch",
+
+            height=600
+        )
+
+
+        save_button = st.form_submit_button(
+            "Save All Changes",
+            type="primary"
+        )
+
+
+        if save_button:
+
+            try:
+
+                save_inventory(edited_data)
+
+                st.session_state["saved_message"] = (
+                    "Inventory updated successfully."
+                )
+
+                st.rerun()
+
+            except (ValueError, sqlite3.Error) as error:
+
+                st.error(str(error))
+
+
+# Apply saved inventory
+working_data = clean_data.copy()
+
+settings = {}
+
+for index, row in editor_data.iterrows():
+
+    product_id = row["ID"]
+
+    working_data.at[index, "visible_stock"] = int(
+        row["Shelf Stock"]
+    )
+
+    reserve = row["Reserve Stock"]
+
+    settings[product_id] = {
+
+        "reserve_stock": (
+            None if pd.isna(reserve)
+            else int(reserve)
+        ),
+
+        "demand": row["Demand"],
+
+        "expiry_date": row["Expiry Date"] or None,
+
+        "return_allowed": bool(row["Return Allowed"])
+    }
+
+
+# Generate recommendations
+try:
+
+    result = generate_recommendations(
+        working_data,
+        targets=targets,
+        festival_mode=festival_mode,
+        festival_increase=festival_increase,
+        product_settings=settings,
+        warning_days=warning_days
+    )
+
+except ValueError as error:
+
+    st.error(str(error))
+    st.stop()
+
+
+def calculate_status(row):
+
+    if row["expiry_status"] == "Expired":
+        return "Expired"
+
+    if row["expiry_status"] in [
+        "Near Expiry",
+        "Expires Today"
+    ]:
+        return "Review"
+
+    if pd.isna(row["reserve_stock"]):
+
+        if row["visible_stock"] >= row["target_stock"]:
+            return "Sufficient"
+
+        return "Check Stock"
+
+    return get_priority(
+        int(row["total_stock"]),
+        int(row["target_stock"])
+    )
+
+
+result["status"] = result.apply(
+    calculate_status,
+    axis=1
 )
 
-if len(dates) == 1:
-    st.caption(f"Stock observed on {dates[0]}")
-else:
-    st.caption(f"Observation dates: {dates[0]} to {dates[-1]}")
+
+status_order = {
+    "Expired": 0,
+    "Review": 1,
+    "Out of Stock": 2,
+    "High": 3,
+    "Medium": 4,
+    "Low": 5,
+    "Check Stock": 6,
+    "Sufficient": 7
+}
 
 
-st.info(
-    "Recommendations use visible shelf quantities and "
-    "adjustable targets. Check reserve stock before purchasing."
+result["sort_order"] = result["status"].map(
+    status_order
+)
+
+result = result.sort_values(
+    ["sort_order", "purchase_quantity"],
+    ascending=[True, False]
+)
+
+
+# Summary cards
+total_products = len(result)
+
+needs_purchase = int(
+    (result["purchase_quantity"] > 0).sum()
+)
+
+sufficient = int(
+    (result["status"] == "Sufficient").sum()
+)
+
+high_priority = int(
+    result["status"].isin(
+        ["High", "Out of Stock"]
+    ).sum()
+)
+
+expiry_review = int(
+    result["status"].isin(
+        ["Expired", "Review"]
+    ).sum()
+)
+
+unknown = int(
+    (result["status"] == "Check Stock").sum()
 )
 
 
 if festival_mode:
 
-    extra_units = (
-        summary["total_restock_units"]
-        - normal_summary["total_restock_units"]
-    )
-
     st.success(
-        f"Festival mode enabled • "
-        f"{extra_units} additional units suggested."
+        f"Festival mode enabled with "
+        f"{festival_increase}% adjustment."
     )
 
 
-# Summary cards
-col1, col2, col3, col4, col5 = st.columns(5)
+if unknown:
 
-with col1:
-    st.metric(
-        "Total Products",
-        summary["total_products"]
+    st.info(
+        f"{unknown} products need reserve stock confirmation."
     )
 
-with col2:
-    st.metric(
-        "Needs Restock",
-        summary["needs_restock"]
-    )
 
-with col3:
-    st.metric(
-        "High Priority",
-        summary["high_priority"]
-    )
+a, b, c, d, e = st.columns(5)
 
-with col4:
-    st.metric(
-        "Sufficient Stock",
-        summary["sufficient_stock"]
-    )
+a.metric("Total Products", total_products)
 
-with col5:
-    st.metric(
-        "Suggested Units",
-        summary["total_restock_units"]
-    )
+b.metric("Needs Purchase", needs_purchase)
+
+c.metric("High Priority", high_priority)
+
+d.metric("Sufficient Stock", sufficient)
+
+e.metric("Expiry Review", expiry_review)
 
 
 st.divider()
 
 
 tab1, tab2, tab3 = st.tabs([
-    "Restock Planner",
-    "Inventory Insights",
-    "Source Data"
+    "Inventory",
+    "Insights",
+    "Expiry Monitor"
 ])
 
 
-# Restock planner
+def highlight_status(value):
+
+    colors = {
+
+        "Expired":
+            "background-color: #991B1B; color: white",
+
+        "Review":
+            "background-color: #FED7AA; color: #9A3412",
+
+        "Out of Stock":
+            "background-color: #991B1B; color: white",
+
+        "High":
+            "background-color: #FEE2E2; color: #991B1B",
+
+        "Medium":
+            "background-color: #FEF3C7; color: #92400E",
+
+        "Low":
+            "background-color: #DBEAFE; color: #1E40AF",
+
+        "Sufficient":
+            "background-color: #DCFCE7; color: #166534",
+
+        "Check Stock":
+            "background-color: #E2E8F0; color: #334155"
+    }
+
+    return colors.get(value, "")
+
+
 with tab1:
 
     st.subheader("Restock Recommendations")
 
-    st.caption(
-        "Review products according to their replenishment priority."
-    )
+    col1, col2, col3 = st.columns([2, 1, 1])
 
-    filter1, filter2, filter3 = st.columns([2, 1, 1])
-
-    with filter1:
+    with col1:
 
         search = st.text_input(
             "Search Product",
             placeholder="Enter product name"
         )
 
-    with filter2:
+    with col2:
 
-        categories = ["All Categories"] + sorted(
-            recommendations["category"].unique().tolist()
-        )
-
-        selected_category = st.selectbox(
+        category = st.selectbox(
             "Category",
-            categories
+            ["All"] + sorted(
+                result["category"].unique().tolist()
+            )
         )
 
-    with filter3:
+    with col3:
 
-        selected_priority = st.selectbox(
-            "Priority",
-            [
-                "All Priorities",
-                "Out of Stock",
-                "High",
-                "Medium",
-                "Low",
-                "Sufficient"
-            ]
+        status = st.selectbox(
+            "Status",
+            ["All"] + list(status_order.keys())
         )
 
 
-    filtered_data = recommendations.copy()
+    filtered = result.copy()
 
 
     if search.strip():
 
-        filtered_data = filtered_data[
-            filtered_data["product_name"].str.contains(
+        filtered = filtered[
+            filtered["product_name"].str.contains(
                 search.strip(),
                 case=False,
                 na=False,
@@ -317,322 +610,215 @@ with tab1:
         ]
 
 
-    if selected_category != "All Categories":
+    if category != "All":
 
-        filtered_data = filtered_data[
-            filtered_data["category"] == selected_category
+        filtered = filtered[
+            filtered["category"] == category
         ]
 
 
-    if selected_priority != "All Priorities":
+    if status != "All":
 
-        filtered_data = filtered_data[
-            filtered_data["priority"] == selected_priority
+        filtered = filtered[
+            filtered["status"] == status
         ]
 
 
-    st.caption(
-        f"Showing {len(filtered_data)} of "
-        f"{len(recommendations)} products"
-    )
-
-
-    def highlight_priority(value):
-
-        colors = {
-            "Out of Stock":
-                "background-color: #991B1B; color: white",
-
-            "High":
-                "background-color: #FEE2E2; color: #991B1B",
-
-            "Medium":
-                "background-color: #FEF3C7; color: #92400E",
-
-            "Low":
-                "background-color: #DBEAFE; color: #1E40AF",
-
-            "Sufficient":
-                "background-color: #DCFCE7; color: #166534"
-        }
-
-        return colors.get(value, "")
-
-
-    display_data = filtered_data[
+    table = filtered[
         [
             "product_name",
-            "category",
-            "unit",
             "visible_stock",
+            "reserve_stock",
+            "total_stock",
             "target_stock",
-            "restock_quantity",
-            "priority"
+            "purchase_quantity",
+            "status"
         ]
     ].copy()
 
 
-    display_data.columns = [
+    table.columns = [
         "Product",
-        "Category",
-        "Unit",
-        "Visible Stock",
-        "Target Stock",
-        "Restock Qty",
-        "Priority"
+        "Shelf",
+        "Reserve",
+        "Total",
+        "Target",
+        "Buy Qty",
+        "Status"
     ]
 
 
-    if display_data.empty:
+    st.caption(
+        f"Showing {len(table)} of {total_products} products"
+    )
 
-        st.info("No products match the selected filters.")
+
+    if table.empty:
+
+        st.info("No matching products found.")
 
     else:
 
-        styled_table = display_data.style.map(
-            highlight_priority,
-            subset=["Priority"]
-        )
-
         st.dataframe(
-            styled_table,
+            table.style.map(
+                highlight_status,
+                subset=["Status"]
+            ),
             width="stretch",
             hide_index=True,
-            height=450
+            height=480
         )
-
-
-        restock_list = filtered_data[
-            filtered_data["restock_quantity"] > 0
-        ].copy()
 
 
         st.download_button(
-            label="Download Restock List",
-            data=restock_list.to_csv(
-                index=False
-            ).encode("utf-8"),
-            file_name="stockmate_restock_list.csv",
+            "Download Inventory Report",
+            data=table.to_csv(index=False).encode("utf-8"),
+            file_name="stockmate_inventory.csv",
             mime="text/csv",
-            type="primary",
-            disabled=restock_list.empty
+            type="primary"
         )
 
 
-    with st.expander("How is restock priority calculated?"):
+    with st.expander("How are quantities calculated?"):
 
         st.markdown("""
-        | Stock availability | Priority |
-        |---|---|
-        | Zero stock with a positive target | Out of Stock |
-        | Up to 30% | High |
-        | Above 30% to 60% | Medium |
-        | Above 60% but below target | Low |
-        | Target reached or exceeded | Sufficient |
+        - Total Stock = Shelf Stock + Reserve Stock
+        - Buy Quantity = Target Stock minus Total Stock
+        - High demand increases the base target by 50%.
+        - Medium demand uses the standard target.
+        - Low demand decreases the base target by 50%.
+
+        Negative purchase quantities are treated as zero.
+
+        Missing reserve quantities require confirmation.
         """)
 
-        st.caption(
-            "A zero target means no replenishment is required."
-        )
 
-
-# Inventory insights
 with tab2:
 
     st.subheader("Inventory Insights")
 
-    left, right = st.columns(2, gap="large")
-
+    left, right = st.columns(2)
 
     with left:
 
-        st.markdown("#### Shelf Availability")
+        st.markdown("#### Demand Distribution")
 
-        st.caption("Visible stock compared with target stock.")
+        for level in ["High", "Medium", "Low"]:
 
-        category_stock = recommendations.groupby(
-            "category"
-        )[
-            ["visible_stock", "target_stock"]
-        ].sum()
-
-
-        for category, row in category_stock.iterrows():
-
-            current = int(row["visible_stock"])
-            target = int(row["target_stock"])
-
-            percentage = (
-                min(current / target, 1.0)
-                if target > 0 else 1.0
+            count = int(
+                (result["demand_level"] == level).sum()
             )
 
-            st.write(
-                f"**{category}** — {current} / {target} units"
-            )
+            st.write(f"**{level}** — {count} products")
 
-            st.progress(float(percentage))
-
-            st.caption(
-                f"{percentage * 100:.1f}% of target covered"
-            )
+            st.progress(count / total_products)
 
 
     with right:
 
-        st.markdown("#### Restock by Category")
+        st.markdown("#### Stock Availability")
 
-        st.caption("Share of total suggested restock units.")
-
-        category_restock = recommendations.groupby(
-            "category"
-        )["restock_quantity"].sum()
-
-        total_units = summary["total_restock_units"]
-
-
-        for category, units in category_restock.items():
-
-            percentage = (
-                units / total_units
-                if total_units > 0 else 0
+        confirmed = result[
+            result["total_stock"].notna()
+            & ~result["status"].isin(
+                ["Expired", "Review"]
             )
+        ]
 
-            st.write(
-                f"**{category}** — {int(units)} units"
-            )
+        if confirmed.empty:
 
-            st.progress(float(percentage))
+            st.info("Enter reserve stock to view coverage.")
 
-            st.caption(
-                f"{percentage * 100:.1f}% of suggested units"
-            )
+        else:
+
+            grouped = confirmed.groupby("category")[
+                ["total_stock", "target_stock"]
+            ].sum()
+
+            for name, row in grouped.iterrows():
+
+                total = int(row["total_stock"])
+                target = int(row["target_stock"])
+
+                ratio = min(total / target, 1) if target else 1
+
+                st.write(
+                    f"**{name}** — {total} / {target} units"
+                )
+
+                st.progress(float(ratio))
 
 
     st.divider()
 
-    st.markdown("#### Priority Distribution")
+    st.subheader("Purchase List")
 
-    priorities = [
-        "Out of Stock",
-        "High",
-        "Medium",
-        "Low",
-        "Sufficient"
+    purchase_list = result[
+        result["purchase_quantity"] > 0
     ]
 
+    if purchase_list.empty:
 
-    for priority in priorities:
+        st.info("No confirmed purchase requirements.")
 
-        count = int(
-            (recommendations["priority"] == priority).sum()
-        )
+    else:
 
-        percentage = count / len(recommendations)
-
-        st.write(f"**{priority}** — {count} products")
-
-        st.progress(float(percentage))
-
-
-    st.divider()
-
-    st.markdown("#### Top 5 Restock Requirements")
-
-    top_products = recommendations.nlargest(
-        5, "restock_quantity"
-    )
-
-    for _, row in top_products.iterrows():
-
-        st.write(
-            f"**{row['product_name']}** — "
-            f"{row['restock_quantity']} units"
+        st.dataframe(
+            purchase_list[
+                [
+                    "product_name",
+                    "category",
+                    "purchase_quantity",
+                    "status"
+                ]
+            ],
+            hide_index=True,
+            width="stretch"
         )
 
 
-    if festival_mode:
-
-        st.divider()
-
-        st.markdown("#### Normal vs Festival Demand")
-
-        normal_col, festival_col, difference_col = st.columns(3)
-
-        normal_col.metric(
-            "Normal Restock",
-            normal_summary["total_restock_units"]
-        )
-
-        festival_col.metric(
-            "Festival Restock",
-            summary["total_restock_units"]
-        )
-
-        difference_col.metric(
-            "Additional Units",
-            extra_units
-        )
-
-        st.caption(
-            "Festival demand is a configurable planning scenario."
-        )
-
-
-# Source data
 with tab3:
 
-    st.subheader("Source Inventory Data")
+    st.subheader("Expiry Monitor")
 
-    st.caption("Original records loaded from the CSV file.")
+    review = result[
+        result["status"].isin(["Expired", "Review"])
+    ].copy()
 
-    st.dataframe(
-        inventory,
-        width="stretch",
-        hide_index=True
+    missing_dates = int(
+        (result["expiry_status"] == "Unknown").sum()
     )
 
+    st.caption(
+        f"Expiry date unavailable for {missing_dates} products."
+    )
 
-    st.markdown("#### Data Validation Summary")
+    if review.empty:
 
-    valid_col, invalid_col = st.columns(2)
+        st.info("No entered expiry dates require review.")
 
-    with valid_col:
+    else:
 
-        st.metric(
-            "Valid Records",
-            len(clean_data)
+        review["expiry_date"] = review["product_id"].map(
+            lambda pid: settings[pid]["expiry_date"]
         )
 
-    with invalid_col:
-
-        st.metric(
-            "Invalid Records",
-            len(errors)
+        st.dataframe(
+            review[
+                [
+                    "product_name",
+                    "expiry_date",
+                    "expiry_status",
+                    "recommended_action"
+                ]
+            ],
+            hide_index=True,
+            width="stretch"
         )
 
-
-    with st.expander("About this dataset"):
-
-        st.write(
-            "The original dataset contains visible product "
-            "quantities from a local shop visit."
-        )
-
-        st.write(
-            "Additional stock may be stored elsewhere in the shop."
-        )
-
-        st.write(
-            "Stock targets and festival adjustments are "
-            "configurable assumptions."
-        )
-
-        st.write(
-            "Historical sales data is not included."
-        )
 
 
 st.divider()
 
-st.caption("StockMate • Local Inventory Planning Tool")
+st.caption("StockMate • Local Inventory Management")
