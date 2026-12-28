@@ -1,6 +1,6 @@
 # StockMate
 
-A simple inventory and shelf restocking planner for a local
+A simple inventory and restock planning application for a local
 bakery and general store in Bhandup West, Mumbai.
 
 ## About the Project
@@ -10,12 +10,12 @@ a shop near my home where I have been purchasing daily
 essentials for more than 10 years.
 
 During my conversation with the shopkeeper, I learned that
-some products require daily replenishment, while demand for
-other products changes during festivals.
+milk needs to be restocked daily, while demand for sweets
+and chocolates increases during festivals.
 
-I wanted to build a small tool that could help the shopkeeper
-identify which products need attention and how many additional
-units may be required on the shelves.
+I wanted to build something that could help the shopkeeper
+review available stock and decide which products require
+replenishment.
 
 ## Field Visit
 
@@ -27,133 +27,207 @@ units may be required on the shelves.
 | Date | 28 December 2026 |
 | Duration | 24 minutes |
 
-More details about the visit and photographs are available
-in [Fieldwork](fieldwork.md).
+More details are available in [Fieldwork](fieldwork.md).
 
 ## Problem Statement
 
-A local general store manages several categories of products,
-including dairy items, snacks, chocolates and beverages.
+A small retail shop manages several categories of products,
+each having different stock requirements and demand patterns.
 
-Keeping track of these products becomes challenging when
-different items have different stock requirements.
+A product may have only a few units displayed on the shelf
+while additional quantities are available in storage.
 
-StockMate allows the user to review visible stock, adjust
-stock targets and generate a restocking list.
+Placing an order based only on shelf stock could result
+in unnecessary purchases.
+
+StockMate considers both shelf stock and reserve stock
+before calculating suggested purchase quantities.
 
 ## Features
 
-- Product-wise restock recommendations
-- Category-wise stock targets
-- Festival demand adjustments
+- Bulk inventory updates
+- Permanent local storage using SQLite
+- Product-wise demand levels
+- Adjustable stock targets
+- Festival demand adjustment
+- Shelf and reserve stock management
+- Expiry monitoring
+- Supplier return reminders
 - Product search and filtering
-- Colour-coded priority levels
-- Inventory insights
-- CSV upload and download
-- Invalid record handling
+- Colour-coded stock status
+- Downloadable inventory report
+- CSV data validation
 - Automated unit tests
 
 ## Technology Used
 
 | Technology | Purpose |
 |---|---|
-| Python | Business logic and calculations |
-| Pandas | CSV processing and validation |
+| Python | Business logic |
 | Streamlit | User interface |
+| Pandas | Data processing and validation |
+| SQLite | Local inventory storage |
 | unittest | Automated testing |
 | Git and GitHub | Version control |
 
-## How It Works
+## How the Application Works
 
-1. The application reads product observations from a CSV file.
-2. Each record is checked for missing or incorrect values.
-3. Valid products are compared with their category stock targets.
-4. Restock quantities and priorities are calculated.
-5. The results are displayed on the dashboard.
-6. The user can download the restock list as a CSV file.
+1. The application reads the original product observations
+   from data.csv.
+2. Each record is checked for invalid or missing values.
+3. Previously saved inventory updates are loaded from SQLite.
+4. The user can update stock quantities, demand levels and
+   expiry details.
+5. The application calculates stock requirements.
+6. Products are displayed according to their priority.
+7. The updated inventory report can be downloaded as a CSV.
 
-## Restock Calculation
+## Inventory Calculation
 
-The following formula is used to calculate the suggested
-number of additional units.
+### Total Stock
 
 ```text
-Restock Quantity = max(0, Target Stock - Visible Stock)
+Total Stock = Shelf Stock + Reserve Stock
 ```
 
-For example, if a product has 2 visible units and its
-target is 6 units, the suggested restock quantity is 4.
+### Purchase Quantity
 
-The maximum function prevents negative recommendations
-when available stock exceeds the target.
+```text
+Purchase Quantity = max(0, Target Stock - Total Stock)
+```
+
+For example, consider a product with the following quantities.
+
+| Parameter | Quantity |
+|---|---:|
+| Shelf Stock | 4 |
+| Reserve Stock | 6 |
+| Total Stock | 10 |
+| Target Stock | 15 |
+| Suggested Purchase | 5 |
+
+The application prevents negative purchase quantities.
+
+If reserve stock is unknown, the application leaves the
+purchase quantity unconfirmed.
+
+## Demand Levels
+
+The application uses three configurable planning levels.
+
+| Demand | Multiplier |
+|---|---:|
+| High | 1.5 |
+| Medium | 1.0 |
+| Low | 0.5 |
+
+For a product with a base target of 10 units, the adjusted
+target would be 15 units for high demand, 10 units for
+medium demand and 5 units for low demand.
+
+These multipliers are planning assumptions and can be
+modified in the business logic.
 
 ## Festival Mode
 
 During the field visit, the shopkeeper mentioned that
-demand increases during festivals. He also keeps additional
-varieties of sweets and larger chocolate gift packs.
+he keeps additional varieties of sweets such as rabdi
+and gulab jamun, along with larger chocolate gift packs,
+during festivals.
 
-Based on this observation, I added a festival mode that
-allows the user to increase stock targets for selected
-product categories.
+This observation influenced the festival mode feature.
+
+The user can increase stock targets for chocolates,
+snacks and sweets during periods of higher expected demand.
 
 ```text
-Adjusted Target = ceil(Target Stock × (1 + Increase / 100))
+Festival Target = ceil(Adjusted Target × (1 + Increase / 100))
 ```
 
-For example, a target of 6 units with a 25% increase
-becomes 8 units after rounding up.
+The default increase is 25% and can be changed from
+the sidebar.
 
-The percentage can be adjusted from the dashboard.
+## Expiry Monitoring
 
-## Priority Calculation
+The user can enter expiry dates for individual products
+and configure a warning period.
 
-| Stock Availability | Priority |
+The application identifies products that are:
+
+- Expired
+- Expiring today
+- Approaching expiry
+- Within their entered expiry date
+
+Products requiring expiry review are excluded from
+automatic purchase recommendations until reviewed.
+
+If supplier returns are applicable, the application
+reminds the user to check the return deadline.
+
+## Stock Priority
+
+| Availability | Status |
 |---|---|
 | Zero stock with a positive target | Out of Stock |
-| Above 0% to 30% | High |
+| Up to 30% of target | High |
 | Above 30% to 60% | Medium |
 | Above 60% but below target | Low |
 | Target reached or exceeded | Sufficient |
+| Reserve quantity unavailable and shelf stock is low | Check Stock |
 
-## Dataset
+Expiry-related warnings take priority over stock calculations.
 
-The dataset contains 20 product entries across four
-product categories.
+## Dataset and Storage
+
+The project includes 20 product entries across four categories.
 
 - Dairy
 - Chocolates
 - Snacks
 - Beverages
 
-The visible quantities were estimated from photographs
-taken during my shop visit, with AI assistance in
-identifying products and organising the CSV.
+The initial CSV contains visible product counts estimated
+from photographs taken during the shop visit, with AI
+assistance in identifying products and organising records.
 
-Each record includes a reference to its source photograph
-so that the observations can be reviewed.
+Each entry includes a reference to its source photograph.
 
-The stock targets are configurable demonstration values.
-They are not historical sales figures or confirmed
-purchasing requirements.
+The original CSV is preserved separately from subsequent
+inventory updates.
 
-The dataset is available in [data.csv](data.csv).
+SQLite stores changes made through the application, including:
 
-## Sample Output
+- Shelf stock
+- Reserve stock
+- Demand level
+- Expiry date
+- Supplier return setting
 
-The following results were obtained using the current
-dataset and default stock targets.
+The local database is created automatically when the
+application starts.
+
+Local inventory updates are excluded from the GitHub
+repository. A fresh installation starts with the original
+CSV observations.
+
+## Sample Results
+
+Using the original CSV observations and default stock
+targets, the shelf replenishment calculations produced
+the following results.
 
 | Metric | Normal Mode | Festival Mode (+25%) |
 |---|---:|---:|
 | Total Products | 20 | 20 |
-| Products Requiring Restock | 20 | 20 |
-| High Priority Products | 14 | 15 |
-| Sufficient Stock | 0 | 0 |
-| Suggested Restock Units | 93 | 111 |
+| Suggested Shelf Replenishment Units | 93 | 111 |
 
-Festival mode suggested 18 additional units under
-the selected assumptions.
+The festival adjustment increased the calculated shelf
+requirement by 18 units.
+
+These figures represent shelf replenishment estimates.
+Final purchase quantities depend on confirmed reserve
+stock, demand settings and expiry information.
 
 ## How to Run Locally
 
@@ -190,17 +264,35 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 ```
 
-### 5. Run the application
+### 5. Start the application
 
 ```bash
 python -m streamlit run app.py
 ```
 
-Open the following URL in your browser.
+Open the application in your browser.
 
 http://localhost:8501
 
-## Running the Tests
+SQLite is included with Python and does not require
+a separate database server.
+
+## How to Update Inventory
+
+1. Open the Edit Inventory section.
+2. Select the product row.
+3. Enter the shelf and reserve quantities.
+4. Select the demand level.
+5. Enter the expiry date if available.
+6. Select the supplier return option if applicable.
+7. Click Save All Changes.
+
+The updated values are stored in the local SQLite database
+and remain available after restarting the application.
+
+## Automated Testing
+
+Run the following command:
 
 ```bash
 python -m unittest test_analysis.py -v
@@ -210,57 +302,63 @@ The project includes 18 automated test cases covering:
 
 - Restock calculations
 - Negative stock quantities
+- Invalid stock values
 - Missing product names
 - Duplicate product IDs
-- Invalid dates
-- Invalid categories
+- Invalid dates and categories
 - Priority thresholds
-- Festival mode calculations
+- Festival demand adjustments
 - Inventory summary calculations
+
+All 18 existing tests passed during local development.
 
 ## Error Handling
 
-The application checks individual records before
-performing calculations.
+The application checks individual CSV records before
+processing them.
 
-If a product contains an invalid quantity, missing
-information or a duplicate product ID, the application
-displays a warning and continues processing valid records.
+Records containing invalid quantities, missing information
+or duplicate product IDs are excluded, and a warning is
+displayed to the user.
 
-## Project Files
+Valid records continue to be processed.
+
+## Project Structure
 
 | File | Description |
 |---|---|
-| app.py | Streamlit dashboard |
-| analysis.py | Inventory calculations and validation |
+| app.py | Streamlit dashboard and inventory editor |
+| analysis.py | Inventory validation and calculations |
+| database.py | SQLite database operations |
 | test_analysis.py | Automated unit tests |
-| data.csv | Product observations |
+| data.csv | Original product observations |
 | requirements.txt | Python dependencies |
 | research.md | Research and existing solutions |
-| fieldwork.md | Shop visit and conversation |
-| reflection.md | Personal reflection |
+| fieldwork.md | Shop visit and observations |
+| reflection.md | Personal reflection, to be added |
 | photos/ | Field visit photographs |
-| ai-chats/ | AI conversations used during development |
+| ai-chats/ | AI conversation history, to be added |
 
 ## Limitations
 
-- Visible shelf quantities may differ from actual inventory.
-- Products stored behind other items or in storage areas
-  may not be visible in photographs.
-- The application does not track historical sales.
-- Festival demand adjustments are based on user input.
-- The same default target is used for products within
-  a category.
-- The application does not automatically predict future demand.
-- Reserve stock should be checked before placing an order.
+- Visible quantities may differ from actual shop inventory.
+- Some products may be hidden behind other products.
+- The application depends on accurate manual stock updates.
+- Historical sales records are unavailable.
+- Demand multipliers are configurable assumptions.
+- Expiry monitoring depends on correctly entered dates.
+- Supplier returns depend on individual supplier agreements.
+- SQLite storage is intended for local, single-user operation.
+- The application does not manage multiple expiry batches
+  of the same product.
 
 ## Future Improvements
 
-- Individual stock targets for each product.
 - Historical sales tracking.
-- Expiry date monitoring for dairy products.
+- Individual product stock targets.
+- Barcode-based inventory updates.
+- Multiple expiry batch management.
 - Supplier delivery time tracking.
-- Support for seasonal product varieties.
 
 ## Demo Video
 
@@ -268,15 +366,13 @@ The three-minute application demonstration will be linked here.
 
 ## AI Usage
 
-I used ChatGPT to assist with research, organising product
-observations, application development, debugging, testing
-and documentation.
+I used ChatGPT for research assistance, organising observations,
+code development, debugging, testing and documentation.
 
-The field visit and conversation with the shopkeeper
-were conducted by me.
+The shop visit and conversation with the shopkeeper were
+conducted by me.
 
-AI conversations used during development will be included
-in the ai-chats folder.
+AI conversation history will be included in the ai-chats folder.
 
 ## Author
 
