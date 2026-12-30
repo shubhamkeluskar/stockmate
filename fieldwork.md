@@ -1,93 +1,212 @@
-# Field Visit
+# StockMate – Fieldwork
 
-## Visit Details
+## 1. Shop Visit Details
 
-- Shop Name: Aai Bakery & General Stores
-- Location: Kokan Nagar, Bhandup West, Mumbai
-- Date: 28 December 2026
-- Visit Time: 8:10 PM to 8:34 PM
-- Duration: 24 minutes
-- Shopkeeper: Mr. Narendra Singh
-- Shop Timings: 7 AM to 11 PM
+| Details | Information |
+|---|---|
+| Shop Name | Aai Bakery & General Stores |
+| Location | Kokan Nagar, Bhandup West, Mumbai |
+| Date of Visit | 28 December 2026 |
+| Visit Duration | 24 minutes |
+| Shopkeeper | Mr. Narendra Singh |
+| Role | Shopkeeper |
+| Operating Hours | 7 AM to 11 PM |
 
-## Why I Selected This Shop
+## 2. Why I Selected This Shop
 
-I have been buying products from this shop for more than
-10 years. It is located near my home and is one of the
-shops I regularly visit for daily essentials.
+Aai Bakery & General Stores is a neighbourhood shop located
+within walking distance of my home.
 
-I wanted to understand how a local shopkeeper manages
-different products and handles changes in customer demand.
+I have been purchasing daily essentials from this shop for
+more than 10 years.
 
-## What I Observed
+Over the years, I have noticed that the shop keeps a wide
+variety of products and makes an effort to arrange items
+when customers request something that is unavailable.
 
-During my visit, I noticed that the shop sells a wide
-variety of products within a limited space.
+I wanted to understand how the shopkeeper manages inventory,
+maintains product availability and handles changes in
+customer demand throughout the day.
 
-Some of the products available were:
+## 3. How I Collected the Data
 
-- Dairy products like milk, butter, cheese and paneer.
-- Bakery products like bread, pav, toast and biscuits.
-- Snacks like chips, wafers and farsan.
-- Beverages like cold drinks, juices and flavoured milk.
-- Chocolates, sweets and other packaged food items.
+I visited the shop and spoke directly with Mr. Narendra Singh
+about his daily operations and restocking process.
 
-Dairy products and beverages were kept in refrigerators,
-while snacks and bakery products were displayed on shelves
-and at the front counter.
+During the visit, I observed the front counter, packaged
+snacks, chocolates, refrigerated beverages and dairy products.
 
-## Conversation with the Shopkeeper
+I also collected timestamped photographs of different sections
+of the shop.
 
-I spoke with Mr. Narendra Singh about how he manages
-stock and handles changes in customer demand.
+After the visit, I organised product observations into a CSV
+file using the photographs as references.
 
-A few things I understood from our conversation were:
+ChatGPT assisted with identifying products from the photographs
+and organising the initial records.
 
-1. Milk is a daily requirement and needs to be restocked
-   every day.
+The quantities recorded in the CSV are estimates of visible
+stock. Products placed behind other items and additional
+stock in storage could not be completely counted from the
+photographs.
 
-2. During festivals, the demand for sweets, chocolates
-   and other products increases.
+I did not have access to historical sales records, supplier
+invoices or complete inventory records.
 
-3. During the festive season, he keeps additional varieties
-   of sweets such as rabdi and gulab jamun, along with
-   larger chocolate gift packs like Cadbury Celebrations.
+The original observations are available in [data.csv](data.csv).
 
-4. If a customer requests a product that is unavailable,
-   he tries to arrange it for them.
+## 4. Products Available at the Shop
 
-## What Surprised Me
+During my visit, I observed and discussed the availability
+of several types of products.
 
-Even though I have been visiting this shop for more than
-10 years, I was surprised by the variety of products
-available in such a small space.
+| Category | Examples |
+|---|---|
+| Dairy | Milk, butter, cheese and paneer |
+| Snacks | Chips, wafers and packaged snacks |
+| Bakery | Biscuits and toast |
+| Chocolates | Chocolate bars and gift packs |
+| Beverages | Cold drinks, flavoured milk and bottled water |
+| Seasonal Products | Sweets and festival gift packs |
 
-The shop operates for around 16 hours every day, from
-7 AM to 11 PM. Almost everything required for daily use
-is available, and the shopkeeper also makes an effort
-to arrange products based on customer requests.
+The application dataset focuses on 20 product entries across
+four categories.
 
-## How I Collected the Data
+## 5. Conversation With the Shopkeeper
 
-I visited the shop in person and discussed daily stock
-requirements and festive demand with the shopkeeper.
+I discussed the following points with Mr. Narendra Singh
+during the visit.
 
-I observed the products displayed on the shelves, at
-the front counter and inside the refrigerators.
+The observations below are summaries of our conversation
+in my own words.
 
-I also took timestamped photographs during my visit
-to document the products available at the shop.
+### Daily Stock Requirements
 
-## How This Helped Me Decide the Features
+Milk is one of the regularly required products and is
+replenished daily.
 
-After speaking with the shopkeeper, I decided to include
-an option to adjust expected demand during festivals.
+Other products have different demand patterns depending
+on customer requirements.
 
-The idea is to help the shopkeeper identify products
-that may need restocking and plan purchases based on
-different stock requirements.
+The shopkeeper considers the available quantity and expected
+demand before ordering additional products.
 
-## Field Visit Photographs
+### Same-Day Replenishment
+
+The shop has established relationships with nearby wholesalers.
+
+If the shopkeeper notices during the afternoon that a product
+may run out before the evening, he can contact a supplier
+and arrange additional stock.
+
+This helps the shop continue serving customers throughout
+the day.
+
+### Festival Demand
+
+During festivals, the shop keeps additional varieties of
+sweets and chocolates.
+
+Examples include:
+
+- Rabdi
+- Gulab jamun
+- Larger chocolate gift packs
+- Family celebration packs
+
+The shopkeeper adjusts the available products according
+to expected customer demand.
+
+### Slow-Moving Products and Expiry
+
+Some products sell quickly, while others remain in stock
+for longer periods.
+
+The shopkeeper explained that product freshness and valid
+expiry dates are important.
+
+Depending on the supplier arrangement, certain slow-moving
+products may be returned.
+
+This influenced my decision to include expiry monitoring
+and supplier return reminders in the application.
+
+### Customer Service and Trust
+
+One thing I have personally experienced as a regular customer
+is the effort the shopkeeper makes to arrange requested products.
+
+When something is unavailable, he tries to arrange it through
+his local supplier network.
+
+Maintaining fresh products, providing friendly service and
+ensuring regular availability help the shop retain customers.
+
+## 6. What Surprised Me
+
+Before visiting the shop for this assignment, I assumed that
+restocking required orders to be placed several days in advance.
+
+I was surprised to learn that the shopkeeper could contact
+nearby wholesalers and arrange certain products on the same day.
+
+For example, if he notices in the afternoon that stock may
+be insufficient for evening customers, he can contact a
+supplier directly.
+
+This changed my understanding of how a neighbourhood shop
+manages inventory.
+
+A quick review of available quantities can support the
+shopkeeper's existing decision-making process.
+
+## 7. How the Observations Influenced StockMate
+
+| Field Observation | Feature Implemented |
+|---|---|
+| Milk requires regular replenishment | Configurable stock targets |
+| Products have different demand patterns | Demand levels |
+| Stock may be available in storage | Reserve stock management |
+| Festival demand increases | Festival mode |
+| Product freshness is important | Expiry monitoring |
+| Selected products may be returned | Supplier return reminders |
+| Additional stock can be arranged quickly | Purchase list |
+| Several products require updates | Bulk inventory editing |
+
+## 8. Dataset Collection and Limitations
+
+The initial dataset contains the following information.
+
+- Product ID
+- Product name
+- Category
+- Estimated visible stock
+- Unit of measurement
+- Observation date
+- Source photograph
+
+Each record includes a photograph reference so that the
+observation can be traced back to the shop visit.
+
+The dataset has the following limitations.
+
+- Some products were partially hidden.
+- Complete reserve stock could not be confirmed.
+- Exact sales quantities were unavailable.
+- Expiry dates were not verified for every product.
+- Historical festival sales data was unavailable.
+
+Additional stock quantities and demand settings entered
+during application testing are stored separately from the
+initial CSV observations.
+
+These additional values are used to evaluate application
+behaviour under different inventory conditions.
+
+## 9. Photographic Evidence
+
+The following photographs were collected during the shop
+visit on 28 December 2026.
 
 ### Shop Front
 
@@ -105,10 +224,22 @@ different stock requirements.
 
 ![Dairy Products](photos/dairystock.jpg)
 
-### Refrigerator
+### Refrigerator and Beverages
 
 ![Refrigerator](photos/refrigerator.jpg)
 
 ### Chocolate Section
 
 ![Chocolate Section](photos/chocolates.jpg)
+
+## 10. Key Takeaway
+
+The visit helped me understand how a local shop manages
+inventory through regular observation, supplier relationships
+and familiarity with customer requirements.
+
+I learned that product availability and customer trust are
+closely connected.
+
+These observations influenced the development of StockMate
+as a practical inventory planning tool for everyday use.
